@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/placeholder_tab.dart';
+import 'discover_screen.dart';
 import 'profile_screen.dart';
 
 /// Main navigation. Under 600 px: bottom bar. 600 px and above: NavigationRail.
@@ -22,11 +23,7 @@ class _HomeShellState extends State<HomeShell> {
   ];
 
   static const _pages = <Widget>[
-    PlaceholderTab(
-      title: 'Discover',
-      icon: Icons.explore,
-      message: 'Book search and recommendations arrive in the next step.',
-    ),
+    DiscoverScreen(),
     PlaceholderTab(
       title: 'Marketplace',
       icon: Icons.storefront,

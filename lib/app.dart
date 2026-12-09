@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'providers/auth_provider.dart';
+import 'providers/books_provider.dart';
 import 'routes.dart';
 import 'services/auth_service.dart';
+import 'services/books_service.dart';
 import 'services/user_service.dart';
 
 class BookBridgeApp extends StatelessWidget {
@@ -27,9 +29,10 @@ class BookBridgeApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        // Plain services (no state, just wrappers around Firebase).
+        // Plain services (no state, just wrappers around Firebase / REST).
         Provider<AuthService>(create: (_) => AuthService()),
         Provider<UserService>(create: (_) => UserService()),
+        Provider<BooksService>(create: (_) => BooksService()),
 
         // Live stream: the signed-in user (null when signed out).
         // initialData avoids a flash of the login screen on app start.
@@ -45,6 +48,15 @@ class BookBridgeApp extends StatelessWidget {
             ctx.read<UserService>(),
           ),
         ),
+
+        // Book search state. It depends on the signed-in user, so each account
+        // gets its own results and recent searches (same idea as passing the
+        // token to other providers in lecture 7).
+        ChangeNotifierProxyProvider<User?, BooksProvider>(
+          create: (ctx) => BooksProvider(ctx.read<BooksService>()),
+          update: (ctx, user, books) =>
+              (books ?? BooksProvider(ctx.read<BooksService>()))..setUser(user?.uid),
+        ),
       ],
       child: MaterialApp(
         title: 'BookBridge',
@@ -58,4 +70,3 @@ class BookBridgeApp extends StatelessWidget {
     );
   }
 }
-
