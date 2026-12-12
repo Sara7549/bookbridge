@@ -15,12 +15,16 @@ service cloud.firestore {
         && request.resource.data.displayName.size() >= 2
         && request.resource.data.displayName.size() <= 40;
 
+      // Owners may change only their display name and photo link.
       allow update: if request.auth != null
         && request.auth.uid == uid
-        && request.resource.data.role == resource.data.role
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoUrl'])
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() >= 2
-        && request.resource.data.displayName.size() <= 40;
+        && request.resource.data.displayName.size() <= 40
+        && (request.resource.data.get('photoUrl', null) == null
+            || (request.resource.data.photoUrl is string
+                && request.resource.data.photoUrl.matches('^https://res\\.cloudinary\\.com/.*')));
 
       allow delete: if false;
     }

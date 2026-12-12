@@ -4,9 +4,11 @@ import 'package:provider/provider.dart';
 
 import 'providers/auth_provider.dart';
 import 'providers/books_provider.dart';
+import 'providers/profile_provider.dart';
 import 'routes.dart';
 import 'services/auth_service.dart';
 import 'services/books_service.dart';
+import 'services/image_upload_service.dart';
 import 'services/user_service.dart';
 
 class BookBridgeApp extends StatelessWidget {
@@ -33,6 +35,7 @@ class BookBridgeApp extends StatelessWidget {
         Provider<AuthService>(create: (_) => AuthService()),
         Provider<UserService>(create: (_) => UserService()),
         Provider<BooksService>(create: (_) => BooksService()),
+        Provider<ImageUploadService>(create: (_) => ImageUploadService()),
 
         // Live stream: the signed-in user (null when signed out).
         // initialData avoids a flash of the login screen on app start.
@@ -49,9 +52,16 @@ class BookBridgeApp extends StatelessWidget {
           ),
         ),
 
+        // Profile photo: pick, upload to Cloudinary, save the link.
+        ChangeNotifierProvider<ProfileProvider>(
+          create: (ctx) => ProfileProvider(
+            ctx.read<ImageUploadService>(),
+            ctx.read<UserService>(),
+          ),
+        ),
+
         // Book search state. It depends on the signed-in user, so each account
-        // gets its own results and recent searches (same idea as passing the
-        // token to other providers in lecture 7).
+        // gets its own results and recent searches.
         ChangeNotifierProxyProvider<User?, BooksProvider>(
           create: (ctx) => BooksProvider(ctx.read<BooksService>()),
           update: (ctx, user, books) =>

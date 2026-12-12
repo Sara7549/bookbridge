@@ -17,4 +17,8 @@ class UserService {
     await _db.collection('users').doc(uid).update({'displayName': name});
     await FirebaseAuth.instance.currentUser?.updateDisplayName(name);
   }
+
+  Future<void> updatePhotoUrl(String uid, String url) async {
+    await _db.collection('users').doc(uid).update({'photoUrl': url});
+  }
 }
