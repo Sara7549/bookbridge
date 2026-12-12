@@ -4,13 +4,17 @@ import 'models/app_user.dart';
 import 'models/book.dart';
 import 'screens/auth_gate.dart';
 import 'screens/book_detail_screen.dart';
+import 'screens/create_listing_screen.dart';
 import 'screens/edit_profile_screen.dart';
+import 'screens/listing_detail_screen.dart';
 import 'widgets/auth_guard.dart';
 
 class AppRoutes {
   static const home = '/';
   static const editProfile = '/edit-profile';
   static const bookDetail = '/book';
+  static const listingDetail = '/listing';
+  static const createListing = '/create-listing';
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
@@ -30,6 +34,20 @@ class AppRoutes {
         return MaterialPageRoute(
           settings: settings,
           builder: (_) => AuthGuard(child: BookDetailScreen(book: book)),
+        );
+
+      case listingDetail:
+        final id = settings.arguments as String;
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => AuthGuard(child: ListingDetailScreen(listingId: id)),
+        );
+
+      case createListing:
+        final seller = settings.arguments as AppUser;
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => AuthGuard(child: CreateListingScreen(seller: seller)),
         );
     }
     return MaterialPageRoute(

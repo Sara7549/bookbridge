@@ -2,12 +2,30 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Public profile: no email here. Role can only be set to 'user' by the
-    // client; moderators are assigned manually in the Firebase console.
-    match /users/{uid} {
-      allow read: if request.auth != null;
+    function isSignedIn() {
+      return request.auth != null;
+    }
 
-      allow create: if request.auth != null
+    // Moderators are assigned by hand in the Firebase console.
+    function isModerator() {
+      return isSignedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'moderator';
+    }
+
+    // The state of a document after the current transaction or batch commits.
+    function listingAfter(id) {
+      return getAfter(/databases/$(database)/documents/listings/$(id)).data;
+    }
+    function reservationAfter(id) {
+      return getAfter(/databases/$(database)/documents/reservations/$(id)).data;
+    }
+
+    // ---------------------------------------------------------------- users
+    // Public profile: no email here. Role can only be set to 'user' by the client.
+    match /users/{uid} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
         && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['displayName', 'role', 'createdAt', 'photoUrl'])
         && request.resource.data.role == 'user'
@@ -16,7 +34,7 @@ service cloud.firestore {
         && request.resource.data.displayName.size() <= 40;
 
       // Owners may change only their display name and photo link.
-      allow update: if request.auth != null
+      allow update: if isSignedIn()
         && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoUrl'])
         && request.resource.data.displayName is string
@@ -25,6 +43,165 @@ service cloud.firestore {
         && (request.resource.data.get('photoUrl', null) == null
             || (request.resource.data.photoUrl is string
                 && request.resource.data.photoUrl.matches('^https://res\\.cloudinary\\.com/.*')));
+
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------- listings
+    match /listings/{listingId} {
+
+      function changedKeys() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      // A buyer asks to reserve an available book. The reservation document
+      // must be created in the same transaction.
+      function isBuyerRequest() {
+        return request.auth.uid != resource.data.sellerId
+          && resource.data.status == 'available'
+          && request.resource.data.status == 'reservation_pending'
+          && changedKeys().hasOnly(['status', 'activeReservationId', 'reservedById'])
+          && request.resource.data.reservedById == request.auth.uid
+          && request.resource.data.activeReservationId is string
+          && reservationAfter(request.resource.data.activeReservationId).buyerId == request.auth.uid
+          && reservationAfter(request.resource.data.activeReservationId).status == 'pending'
+          && reservationAfter(request.resource.data.activeReservationId).listingId == listingId;
+      }
+
+      // The seller accepts (reserved) or rejects (available again) a request.
+      function isSellerRespond() {
+        return request.auth.uid == resource.data.sellerId
+          && resource.data.status == 'reservation_pending'
+          && ((request.resource.data.status == 'reserved'
+                && changedKeys().hasOnly(['status'])
+                && reservationAfter(resource.data.activeReservationId).status == 'accepted')
+              || (request.resource.data.status == 'available'
+                && changedKeys().hasOnly(['status', 'activeReservationId', 'reservedById'])
+                && reservationAfter(resource.data.activeReservationId).status == 'rejected'));
+      }
+
+      // The buyer cancels a pending or accepted request, or the seller
+      // releases an accepted reservation.
+      function isRelease() {
+        return resource.data.status in ['reservation_pending', 'reserved']
+          && request.resource.data.status == 'available'
+          && changedKeys().hasOnly(['status', 'activeReservationId', 'reservedById'])
+          && reservationAfter(resource.data.activeReservationId).status == 'cancelled'
+          && (request.auth.uid == resource.data.get('reservedById', null)
+              || (request.auth.uid == resource.data.sellerId && resource.data.status == 'reserved'));
+      }
+
+      // The seller marks the book sold (from available, or from reserved
+      // together with completing the reservation).
+      function isSellerSold() {
+        return request.auth.uid == resource.data.sellerId
+          && request.resource.data.status == 'sold'
+          && changedKeys().hasOnly(['status'])
+          && (resource.data.status == 'available'
+              || (resource.data.status == 'reserved'
+                  && reservationAfter(resource.data.activeReservationId).status == 'completed'));
+      }
+
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+             'sellerId', 'sellerName', 'title', 'author', 'edition', 'isbn',
+             'condition', 'price', 'currency', 'area', 'description',
+             'photoUrls', 'status', 'createdAt'])
+        && request.resource.data.keys().hasAll([
+             'sellerId', 'sellerName', 'title', 'author', 'condition', 'price',
+             'currency', 'area', 'photoUrls', 'status', 'createdAt'])
+        && request.resource.data.sellerId == request.auth.uid
+        && request.resource.data.status == 'available'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.author is string
+        && request.resource.data.author.size() >= 1
+        && request.resource.data.author.size() <= 80
+        && request.resource.data.condition in ['new', 'like_new', 'good', 'fair']
+        && request.resource.data.price is number
+        && request.resource.data.price >= 0
+        && request.resource.data.price <= 100000
+        && request.resource.data.currency == 'EGP'
+        && request.resource.data.area is string
+        && request.resource.data.area.size() >= 1
+        && request.resource.data.area.size() <= 80
+        && request.resource.data.photoUrls is list
+        && request.resource.data.photoUrls.size() >= 1
+        && request.resource.data.photoUrls.size() <= 3
+        && request.resource.data.photoUrls[0].matches('^https://res\\.cloudinary\\.com/.*')
+        && (!('description' in request.resource.data)
+            || (request.resource.data.description is string
+                && request.resource.data.description.size() <= 500));
+
+      allow update: if isSignedIn()
+        && (isBuyerRequest() || isSellerRespond() || isRelease() || isSellerSold());
+
+      // Sellers cannot delete a book while a reservation is active.
+      allow delete: if isSignedIn()
+        && ((resource.data.sellerId == request.auth.uid
+             && resource.data.status in ['available', 'sold'])
+            || isModerator());
+    }
+
+    // --------------------------------------------------------- reservations
+    // Readable only by the buyer and the seller of that reservation.
+    match /reservations/{reservationId} {
+      allow read: if isSignedIn()
+        && (resource.data.buyerId == request.auth.uid
+            || resource.data.sellerId == request.auth.uid);
+
+      // Created together with the listing change (one transaction).
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+             'listingId', 'listingTitle', 'sellerId', 'sellerName',
+             'buyerId', 'buyerName', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasAll([
+             'listingId', 'listingTitle', 'sellerId', 'sellerName',
+             'buyerId', 'buyerName', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.sellerId != request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.buyerName is string
+        && request.resource.data.buyerName.size() <= 60
+        && request.resource.data.listingTitle is string
+        && get(/databases/$(database)/documents/listings/$(request.resource.data.listingId)).data.sellerId
+             == request.resource.data.sellerId
+        && listingAfter(request.resource.data.listingId).status == 'reservation_pending'
+        && listingAfter(request.resource.data.listingId).activeReservationId == reservationId;
+
+      // Each status change must match the listing change made in the same transaction.
+      allow update: if isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && (
+          // The seller accepts or rejects a pending request.
+          (request.auth.uid == resource.data.sellerId
+            && resource.data.status == 'pending'
+            && ((request.resource.data.status == 'accepted'
+                  && listingAfter(resource.data.listingId).status == 'reserved')
+                || (request.resource.data.status == 'rejected'
+                  && listingAfter(resource.data.listingId).status == 'available')))
+          ||
+          // The buyer cancels a pending or accepted request; the seller can
+          // release an accepted one.
+          ((request.auth.uid == resource.data.buyerId
+              || (request.auth.uid == resource.data.sellerId && resource.data.status == 'accepted'))
+            && resource.data.status in ['pending', 'accepted']
+            && request.resource.data.status == 'cancelled'
+            && listingAfter(resource.data.listingId).status == 'available')
+          ||
+          // The seller completes an accepted reservation by marking the book sold.
+          (request.auth.uid == resource.data.sellerId
+            && resource.data.status == 'accepted'
+            && request.resource.data.status == 'completed'
+            && listingAfter(resource.data.listingId).status == 'sold')
+        );
 
       allow delete: if false;
     }

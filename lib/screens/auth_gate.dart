@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/app_user.dart';
+import '../models/listing.dart';
+import '../models/reservation.dart';
+import '../services/listing_service.dart';
+import '../services/reservation_service.dart';
 import '../services/user_service.dart';
 import 'home_shell.dart';
 import 'login_screen.dart';
@@ -16,12 +20,26 @@ class AuthGate extends StatelessWidget {
     final user = context.watch<User?>();
     if (user == null) return const LoginScreen();
 
-    // Live profile document for the signed-in user. The key makes sure the
-    // stream is recreated if a different account signs in.
-    return StreamProvider<AppUser?>(
+    // Live data for the signed-in user. The key recreates the streams if a
+    // different account signs in.
+    return MultiProvider(
       key: ValueKey(user.uid),
-      create: (ctx) => ctx.read<UserService>().watchUser(user.uid),
-      initialData: null,
+      providers: [
+        StreamProvider<AppUser?>(
+          create: (ctx) => ctx.read<UserService>().watchUser(user.uid),
+          initialData: null,
+        ),
+        StreamProvider<ListingsFeed>(
+          create: (ctx) => ctx.read<ListingService>().watchFeed(),
+          initialData: const ListingsFeed.loading(),
+          catchError: (_, __) => const ListingsFeed.error(),
+        ),
+        StreamProvider<ReservationsFeed>(
+          create: (ctx) => ctx.read<ReservationService>().watchMine(user.uid),
+          initialData: const ReservationsFeed.loading(),
+          catchError: (_, __) => const ReservationsFeed.error(),
+        ),
+      ],
       child: const HomeShell(),
     );
   }

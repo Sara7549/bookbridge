@@ -81,15 +81,23 @@ class ImageUploadService {
     }
   }
 
-  /// A small, cropped, optimised copy of a Cloudinary image for avatars and cards.
-  static String thumbnail(String url, {int size = 200}) {
+  /// A small square, cropped, optimised copy of a Cloudinary image (avatars).
+  static String thumbnail(String url, {int size = 200}) =>
+      _transform(url, 'w_$size,h_$size,c_fill,f_auto,q_auto');
+
+  /// A resized copy. With [height] it is cropped to fill that box; without it,
+  /// the picture keeps its proportions and is limited to [width].
+  static String resized(String url, {required int width, int? height}) => _transform(
+        url,
+        height == null
+            ? 'w_$width,c_limit,f_auto,q_auto'
+            : 'w_$width,h_$height,c_fill,f_auto,q_auto',
+      );
+
+  static String _transform(String url, String transformation) {
     const marker = '/upload/';
     final i = url.indexOf(marker);
     if (i == -1) return url;
-    return url.replaceRange(
-      i + marker.length,
-      i + marker.length,
-      'w_$size,h_$size,c_fill,f_auto,q_auto/',
-    );
+    return url.replaceRange(i + marker.length, i + marker.length, '$transformation/');
   }
 }
