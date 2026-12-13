@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'navigation_keys.dart';
+import 'providers/alert_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/books_provider.dart';
 import 'providers/chat_provider.dart';
@@ -9,11 +11,13 @@ import 'providers/listing_provider.dart';
 import 'providers/profile_provider.dart';
 import 'providers/reservation_provider.dart';
 import 'routes.dart';
+import 'services/alert_service.dart';
 import 'services/auth_service.dart';
 import 'services/books_service.dart';
 import 'services/chat_service.dart';
 import 'services/image_upload_service.dart';
 import 'services/listing_service.dart';
+import 'services/notification_service.dart';
 import 'services/reservation_service.dart';
 import 'services/user_service.dart';
 
@@ -45,6 +49,8 @@ class BookBridgeApp extends StatelessWidget {
         Provider<ListingService>(create: (_) => ListingService()),
         Provider<ReservationService>(create: (_) => ReservationService()),
         Provider<ChatService>(create: (_) => ChatService()),
+        Provider<NotificationService>(create: (_) => NotificationService()),
+        Provider<AlertService>(create: (_) => AlertService()),
 
         // Live stream: the signed-in user (null when signed out).
         // initialData avoids a flash of the login screen on app start.
@@ -58,6 +64,7 @@ class BookBridgeApp extends StatelessWidget {
           create: (ctx) => AppAuthProvider(
             ctx.read<AuthService>(),
             ctx.read<UserService>(),
+            ctx.read<NotificationService>(),
           ),
         ),
 
@@ -87,6 +94,11 @@ class BookBridgeApp extends StatelessWidget {
           create: (ctx) => ChatProvider(ctx.read<ChatService>()),
         ),
 
+        // Book alerts: "notify me when this book is listed".
+        ChangeNotifierProvider<AlertProvider>(
+          create: (ctx) => AlertProvider(ctx.read<AlertService>()),
+        ),
+
         // Book search state. It depends on the signed-in user, so each account
         // gets its own results and recent searches.
         ChangeNotifierProxyProvider<User?, BooksProvider>(
@@ -97,6 +109,8 @@ class BookBridgeApp extends StatelessWidget {
       ],
       child: MaterialApp(
         title: 'BookBridge',
+        navigatorKey: navigatorKey,
+        scaffoldMessengerKey: messengerKey,
         debugShowCheckedModeBanner: false,
         theme: _theme(Brightness.light),
         darkTheme: _theme(Brightness.dark),

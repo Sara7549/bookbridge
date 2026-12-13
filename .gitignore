@@ -51,3 +51,6 @@ app.*.map.json
 lib/firebase_options.dart
 android/app/google-services.json
 .env
+
+notification-server/serviceAccountKey.json
+notification-server/node_modules/

@@ -1,14 +1,18 @@
-﻿import 'package:firebase_auth/firebase_auth.dart';
+﻿import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../services/auth_service.dart';
+import '../services/notification_service.dart';
 import '../services/user_service.dart';
 
 class AppAuthProvider extends ChangeNotifier {
-  AppAuthProvider(this._auth, this._users);
+  AppAuthProvider(this._auth, this._users, this._notifications);
 
   final AuthService _auth;
   final UserService _users;
+  final NotificationService _notifications;
 
   bool _isLoading = false;
   String? _error;
@@ -33,10 +37,15 @@ class AppAuthProvider extends ChangeNotifier {
   Future<bool> updateDisplayName(String uid, String name) =>
       _run(() => _users.updateDisplayName(uid, name));
 
-    Future<void> signOut() async {
+  Future<void> signOut() async {
     _isLoading = false;
     _error = null;
     notifyListeners();
+    // Stop this phone from receiving the account's notifications. This must
+    // happen before signing out, while we still have permission to delete.
+    try {
+      await _notifications.unregister().timeout(const Duration(seconds: 5));
+    } catch (_) {}
     await _auth.signOut();
   }
 
@@ -46,8 +55,11 @@ class AppAuthProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      await action();
+      await action().timeout(const Duration(seconds: 20));
       return true;
+    } on TimeoutException {
+      _error = 'This is taking too long. Check your connection and try again.';
+      return false;
     } on FirebaseAuthException catch (e) {
       _error = _authMessage(e);
       return false;
@@ -86,4 +98,3 @@ class AppAuthProvider extends ChangeNotifier {
     }
   }
 }
-

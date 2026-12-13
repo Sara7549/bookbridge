@@ -8,6 +8,7 @@ import '../models/reservation.dart';
 import '../services/listing_service.dart';
 import '../services/reservation_service.dart';
 import '../services/user_service.dart';
+import '../widgets/notification_binder.dart';
 import 'home_shell.dart';
 import 'login_screen.dart';
 
@@ -40,7 +41,7 @@ class AuthGate extends StatelessWidget {
           catchError: (_, __) => const ReservationsFeed.error(),
         ),
       ],
-      child: const HomeShell(),
+      child: NotificationBinder(uid: user.uid, child: const HomeShell()),
     );
   }
 }

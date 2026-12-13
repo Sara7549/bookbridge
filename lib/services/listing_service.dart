@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/listing.dart';
 import '../models/reservation.dart';
@@ -81,6 +82,7 @@ class ListingService {
         tx.update(_db.collection('reservations').doc(rid), {
           'status': ReservationStatus.completed,
           'updatedAt': FieldValue.serverTimestamp(),
+          'updatedBy': FirebaseAuth.instance.currentUser?.uid,
         });
         tx.update(listingRef, {'status': ListingStatus.sold});
       } else if (status == ListingStatus.reservationPending) {

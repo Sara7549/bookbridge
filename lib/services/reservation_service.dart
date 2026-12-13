@@ -126,6 +126,7 @@ class ReservationService {
       tx.update(resRef, {
         'status': accept ? ReservationStatus.accepted : ReservationStatus.rejected,
         'updatedAt': FieldValue.serverTimestamp(),
+        'updatedBy': _uid(),
       });
       if (accept) {
         tx.update(listingRef, {'status': ListingStatus.reserved});
@@ -154,9 +155,17 @@ class ReservationService {
       tx.update(resRef, {
         'status': ReservationStatus.cancelled,
         'updatedAt': FieldValue.serverTimestamp(),
+        'updatedBy': _uid(),
       });
       tx.update(listingRef, _freeUp());
     });
+  }
+
+  /// Who made the change; the notification server uses it to tell the other person.
+  String _uid() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) throw ReservationException('Please sign in again.');
+    return uid;
   }
 
   Map<String, Object?> _freeUp() => {

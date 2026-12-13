@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'models/app_user.dart';
 import 'models/book.dart';
+import 'screens/alerts_screen.dart';
 import 'screens/auth_gate.dart';
 import 'screens/book_detail_screen.dart';
 import 'screens/chat_screen.dart';
@@ -17,6 +18,7 @@ class AppRoutes {
   static const listingDetail = '/listing';
   static const createListing = '/create-listing';
   static const chat = '/chat';
+  static const alerts = '/alerts';
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
@@ -43,6 +45,12 @@ class AppRoutes {
         return MaterialPageRoute(
           settings: settings,
           builder: (_) => AuthGuard(child: ListingDetailScreen(listingId: id)),
+        );
+
+      case alerts:
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => const AuthGuard(child: AlertsScreen()),
         );
 
       case chat:

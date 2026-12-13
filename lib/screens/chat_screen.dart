@@ -6,6 +6,7 @@ import '../models/chat_message.dart';
 import '../models/reservation.dart';
 import '../providers/chat_provider.dart';
 import '../services/chat_service.dart';
+import '../services/notification_service.dart';
 import '../services/reservation_service.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -20,17 +21,21 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   late final Stream<Reservation?> _reservationStream;
   late final Stream<List<ChatMessage>> _messagesStream;
+  late final NotificationService _notifications;
   final _ctrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    _notifications = context.read<NotificationService>();
+    _notifications.activeChatId = widget.reservationId; // no banners for this chat
     _reservationStream = context.read<ReservationService>().watchReservation(widget.reservationId);
     _messagesStream = context.read<ChatService>().watchMessages(widget.reservationId);
   }
 
   @override
   void dispose() {
+    _notifications.activeChatId = null;
     _ctrl.dispose();
     super.dispose();
   }

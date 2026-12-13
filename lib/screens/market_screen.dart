@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/app_user.dart';
 import '../models/listing.dart';
 import '../models/reservation.dart';
+import '../providers/alert_provider.dart';
 import '../routes.dart';
 import '../widgets/listing_card.dart';
 import '../widgets/reservations_tab.dart';
@@ -62,6 +63,27 @@ class _MarketScreenState extends State<MarketScreen> {
     if (result != null) setState(() => _filters = result);
   }
 
+  Future<void> _notifyMe() async {
+    final provider = context.read<AlertProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final text = _query.trim();
+    final ok = await provider.add(query: text);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(ok
+            ? 'Done. We will notify you when "$text" is listed.'
+            : (provider.error ?? 'Could not save the alert.')),
+        persist: false, // let it disappear by itself even though it has an action
+        action: ok
+            ? SnackBarAction(
+                label: 'View alerts',
+                onPressed: () => Navigator.pushNamed(context, AppRoutes.alerts),
+              )
+            : null,
+      ),
+    );
+  }
+
   void _sell() {
     final profile = context.read<AppUser?>();
     if (profile == null) {
@@ -84,6 +106,13 @@ class _MarketScreenState extends State<MarketScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Marketplace'),
+          actions: [
+            IconButton(
+              tooltip: 'Book alerts',
+              icon: const Icon(Icons.notifications_none),
+              onPressed: () => Navigator.pushNamed(context, AppRoutes.alerts),
+            ),
+          ],
           bottom: TabBar(
             tabs: [
               const Tab(text: 'Browse'),
@@ -172,19 +201,23 @@ class _MarketScreenState extends State<MarketScreen> {
 
     final visible = _visible(feed.items);
     if (visible.isEmpty) {
-      final hasFilters = _query.isNotEmpty || _filters.activeCount > 0;
-      if (hasFilters) {
+      if (_query.trim().isNotEmpty) {
+        // Nothing matches the search: offer to be told when a copy is listed.
         return _Message(
           icon: Icons.search_off,
-          text: 'No listings match your search or filters.',
+          text: 'No listings match "${_query.trim()}".',
+          actionLabel: 'Notify me when it is listed',
+          onAction: _notifyMe,
+          secondaryLabel: _filters.activeCount > 0 ? 'Clear filters' : null,
+          onSecondary: () => setState(() => _filters = const _Filters()),
+        );
+      }
+      if (_filters.activeCount > 0) {
+        return _Message(
+          icon: Icons.search_off,
+          text: 'No listings match your filters.',
           actionLabel: 'Clear filters',
-          onAction: () {
-            _searchCtrl.clear();
-            setState(() {
-              _query = '';
-              _filters = const _Filters();
-            });
-          },
+          onAction: () => setState(() => _filters = const _Filters()),
         );
       }
       return const _Message(
@@ -334,12 +367,21 @@ class _FilterSheetState extends State<_FilterSheet> {
 }
 
 class _Message extends StatelessWidget {
-  const _Message({required this.icon, required this.text, this.actionLabel, this.onAction});
+  const _Message({
+    required this.icon,
+    required this.text,
+    this.actionLabel,
+    this.onAction,
+    this.secondaryLabel,
+    this.onSecondary,
+  });
 
   final IconData icon;
   final String text;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
 
   @override
   Widget build(BuildContext context) {
@@ -356,6 +398,8 @@ class _Message extends StatelessWidget {
               const SizedBox(height: 16),
               FilledButton(onPressed: onAction, child: Text(actionLabel!)),
             ],
+            if (secondaryLabel != null)
+              TextButton(onPressed: onSecondary, child: Text(secondaryLabel!)),
           ],
         ),
       ),

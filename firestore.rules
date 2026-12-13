@@ -45,6 +45,33 @@ service cloud.firestore {
                 && request.resource.data.photoUrl.matches('^https://res\\.cloudinary\\.com/.*')));
 
       allow delete: if false;
+
+      // Push notification tokens of this user's devices. Only the owner can
+      // see or change them (the notification server uses admin access).
+      match /tokens/{token} {
+        allow read, delete: if isSignedIn() && request.auth.uid == uid;
+        allow create, update: if isSignedIn()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['createdAt', 'platform'])
+          && request.resource.data.platform is string;
+      }
+
+      // "Notify me when this book is listed". Private to the owner; the
+      // notification server reads them with admin access.
+      match /bookAlerts/{alertId} {
+        allow read, delete: if isSignedIn() && request.auth.uid == uid;
+        allow create, update: if isSignedIn()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['query', 'isbn', 'createdAt'])
+          && request.resource.data.keys().hasAll(['query', 'createdAt'])
+          && request.resource.data.query is string
+          && request.resource.data.query.size() >= 2
+          && request.resource.data.query.size() <= 80
+          && request.resource.data.createdAt == request.time
+          && (!('isbn' in request.resource.data)
+              || (request.resource.data.isbn is string
+                  && request.resource.data.isbn.size() <= 13));
+      }
     }
 
     // ------------------------------------------------------------- listings
@@ -177,8 +204,9 @@ service cloud.firestore {
 
       // Each status change must match the listing change made in the same transaction.
       allow update: if isSignedIn()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'updatedBy'])
         && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid
         && (
           // The seller accepts or rejects a pending request.
           (request.auth.uid == resource.data.sellerId
