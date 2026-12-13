@@ -4,12 +4,14 @@ import 'package:provider/provider.dart';
 
 import 'providers/auth_provider.dart';
 import 'providers/books_provider.dart';
+import 'providers/chat_provider.dart';
 import 'providers/listing_provider.dart';
 import 'providers/profile_provider.dart';
 import 'providers/reservation_provider.dart';
 import 'routes.dart';
 import 'services/auth_service.dart';
 import 'services/books_service.dart';
+import 'services/chat_service.dart';
 import 'services/image_upload_service.dart';
 import 'services/listing_service.dart';
 import 'services/reservation_service.dart';
@@ -42,6 +44,7 @@ class BookBridgeApp extends StatelessWidget {
         Provider<ImageUploadService>(create: (_) => ImageUploadService()),
         Provider<ListingService>(create: (_) => ListingService()),
         Provider<ReservationService>(create: (_) => ReservationService()),
+        Provider<ChatService>(create: (_) => ChatService()),
 
         // Live stream: the signed-in user (null when signed out).
         // initialData avoids a flash of the login screen on app start.
@@ -77,6 +80,11 @@ class BookBridgeApp extends StatelessWidget {
         // Reservation actions: request, accept, reject, cancel.
         ChangeNotifierProvider<ReservationProvider>(
           create: (ctx) => ReservationProvider(ctx.read<ReservationService>()),
+        ),
+
+        // Chat: sending messages (the message list is a live stream in the chat screen).
+        ChangeNotifierProvider<ChatProvider>(
+          create: (ctx) => ChatProvider(ctx.read<ChatService>()),
         ),
 
         // Book search state. It depends on the signed-in user, so each account

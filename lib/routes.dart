@@ -4,6 +4,7 @@ import 'models/app_user.dart';
 import 'models/book.dart';
 import 'screens/auth_gate.dart';
 import 'screens/book_detail_screen.dart';
+import 'screens/chat_screen.dart';
 import 'screens/create_listing_screen.dart';
 import 'screens/edit_profile_screen.dart';
 import 'screens/listing_detail_screen.dart';
@@ -15,6 +16,7 @@ class AppRoutes {
   static const bookDetail = '/book';
   static const listingDetail = '/listing';
   static const createListing = '/create-listing';
+  static const chat = '/chat';
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
@@ -41,6 +43,13 @@ class AppRoutes {
         return MaterialPageRoute(
           settings: settings,
           builder: (_) => AuthGuard(child: ListingDetailScreen(listingId: id)),
+        );
+
+      case chat:
+        final reservationId = settings.arguments as String;
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => AuthGuard(child: ChatScreen(reservationId: reservationId)),
         );
 
       case createListing:

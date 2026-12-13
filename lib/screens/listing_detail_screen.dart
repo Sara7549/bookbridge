@@ -6,6 +6,7 @@ import '../models/listing.dart';
 import '../models/reservation.dart';
 import '../providers/listing_provider.dart';
 import '../providers/reservation_provider.dart';
+import '../routes.dart';
 import '../services/image_upload_service.dart';
 import '../services/listing_service.dart';
 import '../services/reservation_service.dart';
@@ -279,6 +280,7 @@ class _ActionsPanelState extends State<_ActionsPanel> {
               label: const Text('Mark as sold'),
               onPressed: busy ? null : _markSold,
             ),
+          if (_hasChatHistory(l)) _historyButton(l),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             icon: const Icon(Icons.delete_outline),
@@ -317,7 +319,34 @@ class _ActionsPanelState extends State<_ActionsPanel> {
           textAlign: TextAlign.center,
           style: small,
         ),
+        if (_hasChatHistory(l)) ...[
+          const SizedBox(height: 12),
+          _historyButton(l),
+        ],
       ],
+    );
+  }
+
+  /// After a sale the chat stays readable for the seller and the buyer.
+  bool _hasChatHistory(Listing l) =>
+      l.status == ListingStatus.sold &&
+      l.activeReservationId != null &&
+      (l.sellerId == widget.uid || l.reservedById == widget.uid);
+
+  Widget _historyButton(Listing l) {
+    return FilledButton.tonalIcon(
+      icon: const Icon(Icons.chat_bubble_outline),
+      label: const Text('View chat history'),
+      onPressed: () =>
+          Navigator.pushNamed(context, AppRoutes.chat, arguments: l.activeReservationId!),
+    );
+  }
+
+  Widget _chatButton(Reservation r) {
+    return FilledButton.tonalIcon(
+      icon: const Icon(Icons.chat_bubble_outline),
+      label: const Text('Open chat'),
+      onPressed: () => Navigator.pushNamed(context, AppRoutes.chat, arguments: r.id),
     );
   }
 
@@ -357,6 +386,8 @@ class _ActionsPanelState extends State<_ActionsPanel> {
         children: [
           _InfoCard('Reserved for ${r.buyerName}.'),
           const SizedBox(height: 12),
+          _chatButton(r),
+          const SizedBox(height: 8),
           FilledButton.icon(
             icon: const Icon(Icons.check_circle_outline),
             label: const Text('Mark as sold'),
@@ -378,8 +409,12 @@ class _ActionsPanelState extends State<_ActionsPanel> {
       children: [
         _InfoCard(pending
             ? 'Request sent. Waiting for ${r.sellerName} to answer.'
-            : 'Reserved for you. Chat to arrange the meeting arrives in the next step.'),
+            : 'Reserved for you. Use the chat to agree where and when to meet.'),
         const SizedBox(height: 12),
+        if (!pending) ...[
+          _chatButton(r),
+          const SizedBox(height: 8),
+        ],
         OutlinedButton.icon(
           icon: const Icon(Icons.close),
           label: Text(pending ? 'Cancel request' : 'Cancel reservation'),

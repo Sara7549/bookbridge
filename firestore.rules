@@ -204,6 +204,31 @@ service cloud.firestore {
         );
 
       allow delete: if false;
+
+      // Chat between the two people of an accepted reservation.
+      match /messages/{messageId} {
+        function parent() {
+          return get(/databases/$(database)/documents/reservations/$(reservationId)).data;
+        }
+        function isParticipant() {
+          return isSignedIn()
+            && (parent().buyerId == request.auth.uid || parent().sellerId == request.auth.uid);
+        }
+
+        allow read: if isParticipant();
+
+        // Messages can only be written while the reservation is accepted.
+        allow create: if isParticipant()
+          && parent().status == 'accepted'
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time;
+
+        allow update, delete: if false;
+      }
     }
   }
 }

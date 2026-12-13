@@ -101,8 +101,19 @@ class _ReservationTile extends StatelessWidget {
     return ListTile(
       title: Text(r.listingTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(incoming ? 'From ${r.buyerName}' : 'Seller: ${r.sellerName}'),
-      trailing: Chip(
-        label: Text(needsAnswer ? 'Needs your answer' : ReservationStatus.label(r.status)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (r.status == ReservationStatus.accepted)
+            IconButton(
+              tooltip: 'Open chat',
+              icon: const Icon(Icons.chat_bubble_outline),
+              onPressed: () => Navigator.pushNamed(context, AppRoutes.chat, arguments: r.id),
+            ),
+          Chip(
+            label: Text(needsAnswer ? 'Needs your answer' : ReservationStatus.label(r.status)),
+          ),
+        ],
       ),
       onTap: () => Navigator.pushNamed(context, AppRoutes.listingDetail, arguments: r.listingId),
     );
