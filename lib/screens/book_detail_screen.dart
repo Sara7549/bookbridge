@@ -3,7 +3,10 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/book.dart';
+import '../models/listing.dart';
 import '../providers/alert_provider.dart';
+import '../services/listing_service.dart';
+import '../widgets/listing_card.dart';
 import '../widgets/book_cover.dart';
 
 class BookDetailScreen extends StatelessWidget {
@@ -125,13 +128,7 @@ class BookDetailScreen extends StatelessWidget {
                   style: text.bodySmall,
                 ),
                 const SizedBox(height: 24),
-                Text('Secondhand copies', style: text.titleMedium),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.notifications_active_outlined),
-                  label: const Text('Notify me when a copy is listed'),
-                  onPressed: () => _notifyMe(context),
-                ),
+                _SecondhandSection(book: book, onNotify: () => _notifyMe(context)),
               ],
             ),
           ),
@@ -153,6 +150,100 @@ class _LinkButton extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: OutlinedButton.icon(icon: Icon(icon), label: Text(label), onPressed: onPressed),
+    );
+  }
+}
+
+/// Secondhand copies of this book that are listed in the marketplace right
+/// now (live), or a "notify me" button when there are none available.
+class _SecondhandSection extends StatefulWidget {
+  const _SecondhandSection({required this.book, required this.onNotify});
+
+  final Book book;
+  final VoidCallback onNotify;
+
+  @override
+  State<_SecondhandSection> createState() => _SecondhandSectionState();
+}
+
+class _SecondhandSectionState extends State<_SecondhandSection> {
+  late final Stream<ListingsFeed> _stream;
+
+  @override
+  void initState() {
+    super.initState();
+    _stream = context.read<ListingService>().watchFeed();
+  }
+
+  static String _norm(String text) => text
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true), ' ')
+      .trim();
+
+  static List<String> _words(String text) =>
+      _norm(text).split(' ').where((w) => w.isNotEmpty).toList();
+
+  /// Same ISBN, or the words of the titles agree (in either direction).
+  bool _matches(Listing l) {
+    if (l.status == ListingStatus.sold) return false;
+    final b = widget.book;
+    if (b.isbn != null && l.isbn != null && b.isbn == l.isbn) return true;
+
+    final bookWords = _words(b.title);
+    final listingText = _norm('${l.title} ${l.author}');
+    if (bookWords.isNotEmpty && bookWords.every((w) => listingText.contains(w))) return true;
+
+    final listingWords = _words(l.title);
+    final bookText = _norm('${b.title} ${b.subtitle ?? ''} ${b.authors.join(' ')}');
+    return listingWords.length >= 2 && listingWords.every((w) => bookText.contains(w));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+
+    return StreamBuilder<ListingsFeed>(
+      stream: _stream,
+      builder: (context, snap) {
+        final notifyButton = OutlinedButton.icon(
+          icon: const Icon(Icons.notifications_active_outlined),
+          label: const Text('Notify me when a copy is listed'),
+          onPressed: widget.onNotify,
+        );
+
+        final children = <Widget>[Text('Secondhand copies', style: text.titleMedium)];
+        children.add(const SizedBox(height: 8));
+
+        if (snap.hasError) {
+          children.add(notifyButton);
+        } else if (!snap.hasData || snap.data!.status == FeedStatus.loading) {
+          children.add(const LinearProgressIndicator());
+        } else {
+          final matches = snap.data!.items.where(_matches).toList();
+          final available = matches.any((l) => l.isAvailable);
+
+          if (matches.isEmpty) {
+            children.add(const Text('No copies are listed right now.'));
+          } else {
+            children.add(Text(
+              matches.length == 1 ? '1 copy is listed:' : '${matches.length} copies are listed:',
+            ));
+            children.add(const SizedBox(height: 8));
+            for (final l in matches) {
+              children.add(Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: SizedBox(height: 148, child: ListingCard(key: ValueKey(l.id), listing: l)),
+              ));
+            }
+          }
+          if (!available) {
+            children.add(const SizedBox(height: 8));
+            children.add(notifyButton);
+          }
+        }
+
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+      },
     );
   }
 }

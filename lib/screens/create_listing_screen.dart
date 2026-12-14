@@ -5,8 +5,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../models/app_user.dart';
+import '../models/scan_result.dart';
 import '../models/listing.dart';
 import '../providers/listing_provider.dart';
+import '../routes.dart';
 import '../services/image_upload_service.dart';
 
 class CreateListingScreen extends StatefulWidget {
@@ -42,6 +44,44 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
     _areaCtrl.dispose();
     _descCtrl.dispose();
     super.dispose();
+  }
+
+  String _clip(String text, int max) => text.length > max ? text.substring(0, max) : text;
+
+  /// Scan a barcode or cover, then fill in the form from the chosen book.
+  Future<void> _scan() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final scanned = await Navigator.pushNamed(context, AppRoutes.scanBook);
+    if (scanned is! ScanResult || !mounted) return;
+    final result = scanned.book;
+    var photoAdded = false;
+
+    setState(() {
+      _titleCtrl.text = _clip(result.title, 120);
+      _authorCtrl.text = _clip(result.authors.join(', '), 80);
+      if (result.isbn != null) _isbnCtrl.text = result.isbn!;
+      final edition = [
+        if (result.publisher != null) result.publisher!,
+        if (result.publishedDate != null) result.publishedDate!.split('-').first,
+      ].join(', ');
+      if (edition.isNotEmpty) _editionCtrl.text = _clip(edition, 60);
+
+      // The cover photo that identified the book is also a good listing photo.
+      final photo = scanned.coverPhoto;
+      if (photo != null &&
+          _photos.length < _maxPhotos &&
+          !_photos.any((p) => p.path == photo.path)) {
+        _photos.add(photo);
+        photoAdded = true;
+      }
+    });
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(photoAdded
+            ? 'Details filled in and your cover photo was added. Check them, and add more photos if you like.'
+            : 'Details filled in. Check them, then add photos of your own copy.'),
+      ),
+    );
   }
 
   Future<void> _addPhoto() async {
@@ -144,6 +184,12 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.qr_code_scanner),
+                      label: const Text('Scan barcode or cover to fill in details'),
+                      onPressed: busy ? null : _scan,
+                    ),
+                    const SizedBox(height: 20),
                     Text('Photos (up to $_maxPhotos)',
                         style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 8),

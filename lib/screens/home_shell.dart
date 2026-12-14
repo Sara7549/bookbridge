@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/placeholder_tab.dart';
 import 'discover_screen.dart';
 import 'market_screen.dart';
 import 'profile_screen.dart';
+import 'recommendations_screen.dart';
 
 /// Main navigation. Under 600 px: bottom bar. 600 px and above: NavigationRail.
 class HomeShell extends StatefulWidget {
@@ -18,19 +18,15 @@ class _HomeShellState extends State<HomeShell> {
 
   static const _destinations = [
     (icon: Icons.explore_outlined, selected: Icons.explore, label: 'Discover'),
+    (icon: Icons.auto_awesome_outlined, selected: Icons.auto_awesome, label: 'For you'),
     (icon: Icons.storefront_outlined, selected: Icons.storefront, label: 'Market'),
-    (icon: Icons.picture_as_pdf_outlined, selected: Icons.picture_as_pdf, label: 'Library'),
     (icon: Icons.person_outline, selected: Icons.person, label: 'Profile'),
   ];
 
   static const _pages = <Widget>[
     DiscoverScreen(),
+    RecommendationsScreen(),
     MarketScreen(),
-    PlaceholderTab(
-      title: 'Library',
-      icon: Icons.picture_as_pdf,
-      message: 'Your private PDF library arrives in a later step.',
-    ),
     ProfileScreen(),
   ];
 

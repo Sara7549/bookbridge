@@ -49,6 +49,26 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _forgotPassword() async {
+    final email = await showDialog<String>(
+      context: context,
+      builder: (_) => _ResetDialog(initialEmail: _emailCtrl.text.trim()),
+    );
+    if (email == null || !mounted) return;
+
+    final auth = context.read<AppAuthProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await auth.sendPasswordReset(email);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(ok
+            ? 'If an account exists for $email, a password reset email is on its way. '
+                'Check your spam folder too.'
+            : (auth.error ?? 'Could not send the email.')),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isLoading = context.watch<AppAuthProvider>().isLoading;
@@ -134,6 +154,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             )
                           : Text(_isLogin ? 'Log in' : 'Sign up'),
                     ),
+                    if (_isLogin)
+                      TextButton(
+                        onPressed: isLoading ? null : _forgotPassword,
+                        child: const Text('Forgot password?'),
+                      ),
                     TextButton(
                       onPressed: isLoading
                           ? null
@@ -153,3 +178,60 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
+/// Asks for the email address that should receive the reset link.
+class _ResetDialog extends StatefulWidget {
+  const _ResetDialog({required this.initialEmail});
+
+  final String initialEmail;
+
+  @override
+  State<_ResetDialog> createState() => _ResetDialogState();
+}
+
+class _ResetDialogState extends State<_ResetDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _ctrl = TextEditingController(text: widget.initialEmail);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_formKey.currentState!.validate()) Navigator.pop(context, _ctrl.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Reset your password'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('We will email you a link to choose a new password.'),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _ctrl,
+              autofocus: true,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _submit(),
+              decoration: const InputDecoration(labelText: 'Email'),
+              validator: (v) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch((v ?? '').trim())
+                  ? null
+                  : 'Enter a valid email address',
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: _submit, child: const Text('Send link')),
+      ],
+    );
+  }
+}

@@ -9,6 +9,7 @@ import 'screens/chat_screen.dart';
 import 'screens/create_listing_screen.dart';
 import 'screens/edit_profile_screen.dart';
 import 'screens/listing_detail_screen.dart';
+import 'screens/scan_screen.dart';
 import 'widgets/auth_guard.dart';
 
 class AppRoutes {
@@ -19,6 +20,7 @@ class AppRoutes {
   static const createListing = '/create-listing';
   static const chat = '/chat';
   static const alerts = '/alerts';
+  static const scanBook = '/scan-book';
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
@@ -45,6 +47,12 @@ class AppRoutes {
         return MaterialPageRoute(
           settings: settings,
           builder: (_) => AuthGuard(child: ListingDetailScreen(listingId: id)),
+        );
+
+      case scanBook:
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => const AuthGuard(child: ScanScreen()),
         );
 
       case alerts:

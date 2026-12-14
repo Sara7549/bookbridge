@@ -9,12 +9,15 @@ import 'providers/books_provider.dart';
 import 'providers/chat_provider.dart';
 import 'providers/listing_provider.dart';
 import 'providers/profile_provider.dart';
+import 'providers/recommendation_provider.dart';
 import 'providers/reservation_provider.dart';
 import 'routes.dart';
 import 'services/alert_service.dart';
 import 'services/auth_service.dart';
 import 'services/books_service.dart';
 import 'services/chat_service.dart';
+import 'services/cover_text_service.dart';
+import 'services/gemini_service.dart';
 import 'services/image_upload_service.dart';
 import 'services/listing_service.dart';
 import 'services/notification_service.dart';
@@ -51,6 +54,11 @@ class BookBridgeApp extends StatelessWidget {
         Provider<ChatService>(create: (_) => ChatService()),
         Provider<NotificationService>(create: (_) => NotificationService()),
         Provider<AlertService>(create: (_) => AlertService()),
+        Provider<GeminiService>(create: (_) => GeminiService()),
+        Provider<CoverTextService>(
+          create: (_) => CoverTextService(),
+          dispose: (_, service) => service.dispose(),
+        ),
 
         // Live stream: the signed-in user (null when signed out).
         // initialData avoids a flash of the login screen on app start.
@@ -97,6 +105,18 @@ class BookBridgeApp extends StatelessWidget {
         // Book alerts: "notify me when this book is listed".
         ChangeNotifierProvider<AlertProvider>(
           create: (ctx) => AlertProvider(ctx.read<AlertService>()),
+        ),
+
+        // Personalised suggestions. Like the book search state, this follows the
+        // signed-in account (interests and suggestions are saved per account).
+        ChangeNotifierProxyProvider<User?, RecommendationProvider>(
+          create: (ctx) => RecommendationProvider(
+            ctx.read<GeminiService>(),
+            ctx.read<BooksService>(),
+          ),
+          update: (ctx, user, rec) => (rec ??
+              RecommendationProvider(ctx.read<GeminiService>(), ctx.read<BooksService>()))
+            ..setUser(user?.uid),
         ),
 
         // Book search state. It depends on the signed-in user, so each account

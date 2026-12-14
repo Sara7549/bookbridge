@@ -45,5 +45,8 @@ class AuthService {
     });
   }
 
+  /// Firebase emails the user a link to choose a new password.
+  Future<void> sendPasswordReset(String email) => _auth.sendPasswordResetEmail(email: email);
+
   Future<void> signOut() => _auth.signOut();
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/book.dart';
+import '../models/scan_result.dart';
 import '../providers/books_provider.dart';
 import '../routes.dart';
 import '../widgets/book_cover.dart';
@@ -41,6 +42,19 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     context.read<BooksProvider>().search(value);
   }
 
+  /// Scan a barcode or a cover. The book you pick is searched for and its
+  /// detail page opens straight away.
+  Future<void> _scan() async {
+    final result = await Navigator.pushNamed(context, AppRoutes.scanBook);
+    if (result is! ScanResult || !mounted) return;
+    final book = result.book;
+
+    _ctrl.text = book.title;
+    setState(() {});
+    context.read<BooksProvider>().search(book.title); // results are there when you come back
+    Navigator.pushNamed(context, AppRoutes.bookDetail, arguments: book);
+  }
+
   void _searchFor(String value) {
     _ctrl.text = value;
     _search(value);
@@ -65,15 +79,25 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               decoration: InputDecoration(
                 hintText: 'Search by title, author or keyword',
                 prefixIcon: const Icon(Icons.search),
-                suffixIcon: _ctrl.text.isEmpty
-                    ? null
-                    : IconButton(
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_ctrl.text.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Clear',
                         icon: const Icon(Icons.clear),
                         onPressed: () {
                           _ctrl.clear();
                           setState(() {});
                         },
                       ),
+                    IconButton(
+                      tooltip: 'Scan a barcode or cover',
+                      icon: const Icon(Icons.qr_code_scanner),
+                      onPressed: _scan,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

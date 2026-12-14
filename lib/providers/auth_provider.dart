@@ -34,6 +34,8 @@ class AppAuthProvider extends ChangeNotifier {
             password: password,
           ));
 
+  Future<bool> sendPasswordReset(String email) => _run(() => _auth.sendPasswordReset(email));
+
   Future<bool> updateDisplayName(String uid, String name) =>
       _run(() => _users.updateDisplayName(uid, name));
 
