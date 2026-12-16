@@ -18,7 +18,12 @@ were looking for is listed.
 - **Scan a book:** identify a book from its **barcode** (ML Kit via the camera) or
   from a photo of its **cover** (Gemini AI, with on-device ML Kit text
   recognition as a fallback). Available when creating a listing and in the
-  Discover search bar.
+  Discover search bar. When a listing is created from a cover photo, that photo
+  is added to the listing automatically.
+- **For you (recommendations):** choose favourite genres and add a note about what
+  you like; Gemini suggests books based on that and your recent searches. Every
+  suggestion is checked against Google Books (so only real books are shown) and
+  marked when copies are listed in the marketplace.
 - **Marketplace:** create listings with up to 3 photos, browse a live feed
   (Firestore stream), search and filter, manage your own listings.
 - **Reservations:** a buyer requests a book, the seller accepts or rejects it.
@@ -44,7 +49,7 @@ were looking for is listed.
 | Backend | Firebase Authentication, Cloud Firestore (with security rules), Firebase Cloud Messaging |
 | Images | Cloudinary (unsigned upload preset); only the image link is stored in Firestore |
 | REST APIs | Google Books API, Cloudinary upload API, Gemini API |
-| AI | Gemini (vision) for covers, ML Kit text recognition and barcode scanning on the device |
+| AI | Gemini for reading book covers (vision) and for recommendations; ML Kit text recognition and barcode scanning on the device |
 | Notification sender | A small Node.js script (`notification-server/`) that uses the Firebase Admin SDK |
 
 Code layout (`lib/`): `models/` (data classes), `services/` (Firebase and REST
@@ -99,6 +104,7 @@ an app asset, so it must exist before the app is built. It is not committed.
 | `CLOUDINARY_UPLOAD_PRESET` | Cloudinary > Settings > Upload > Upload presets: add a preset with signing mode **Unsigned** |
 | `GEMINI_API_KEY` | Google AI Studio (free tier) |
 | `GEMINI_MODEL` | A Flash model your key can use (see below) |
+| `GEMINI_FALLBACK_MODELS` | Optional. Other model names, separated by commas, tried when the first is busy or missing |
 
 To list the Gemini models your key can call (PowerShell):
 
@@ -107,8 +113,10 @@ $key = (Select-String -Path .env -Pattern '^GEMINI_API_KEY=').Line.Split('=',2)[
 Invoke-RestMethod "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100" -Headers @{ "x-goog-api-key" = $key } | Select-Object -ExpandProperty models | Where-Object { $_.supportedGenerationMethods -contains "generateContent" -and $_.name -like "*flash*" } | Select-Object name
 ```
 
-Without `GEMINI_API_KEY` the app still works: cover scanning falls back to
-on-device text recognition. After editing `.env`, stop the app and run it again;
+Model names are retired from time to time, and a retired model is still listed but
+answers 404, so check that the one you choose really answers. Without
+`GEMINI_API_KEY` the app still works: cover scanning falls back to on-device text
+recognition, and the **For you** tab says that recommendations are switched off. After editing `.env`, stop the app and run it again;
 hot reload does not reload it.
 
 ### 4. Run the app
@@ -147,7 +155,8 @@ flutter test
 ```
 
 The unit tests cover ISBN validation (check digits), parsing of Google Books
-records, the marketplace and reservation models, and the cover search queries.
+records, the marketplace and reservation models, the cover search queries, the
+parsing of the AI's recommendations, and the matching of listings to books.
 
 ### Manual test with two accounts
 
@@ -162,7 +171,9 @@ Use two accounts (A and B), for example the emulator and a phone.
 5. A: **Mark as sold**. The listing leaves the feed; the chat history stays readable.
 6. B: search the marketplace for a book nobody has listed and tap **Notify me**.
    A lists that book: B gets a notification.
-7. Log out and use **Forgot password?** to receive a reset email.
+7. Open **For you**, choose a few genres and get suggestions; open one and check
+   that listed copies are shown.
+8. Log out and use **Forgot password?** to receive a reset email.
 
 ## Security and privacy notes
 
@@ -173,9 +184,10 @@ Use two accounts (A and B), for example the emulator and a phone.
 - The public profile stores a display name and photo link, not the email address.
   The listing location is an approximate area typed by the seller, never an
   exact address.
-- Cover photos sent to Gemini leave the phone. On the free tier, Google may use
-  the content to improve its products. Barcode scanning and the fallback text
-  recognition run entirely on the phone.
+- Cover photos sent to Gemini leave the phone, and so do the genres, the note and
+  the recent search words used for recommendations (the screens say so). On the
+  free tier, Google may use the content to improve its products. Barcode scanning
+  and the fallback text recognition run entirely on the phone.
 - API keys in `.env` are bundled into the app, so they can be extracted from an
   installed APK. This is acceptable for a course prototype; a production app
   would route AI calls through a server. Do not publish `.env`, the service
@@ -189,5 +201,6 @@ Use two accounts (A and B), for example the emulator and a phone.
 - The on-device cover reader supports Latin letters only (English); Arabic covers
   need Gemini or a typed title. Barcode scanning works for any language.
 - Listings cannot be edited after publishing (they can be marked sold or deleted).
-- Not implemented: personalised recommendations, an AI reading assistant for PDFs,
-  ratings, and map/GPS features.
+- Recommendations and cover reading share the free Gemini quota; when it is used up
+  the app says so (cover reading falls back to the phone, recommendations wait).
+- Not implemented: an AI reading assistant for PDFs, ratings, and map/GPS features.
